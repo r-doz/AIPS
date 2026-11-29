@@ -1,0 +1,17 @@
+stage: C
+parameter: time_ls
+values:
+- 0.005
+- 0.01
+- 0.02
+- 0.04
+start:
+  lr: 0.001
+  space_ls: 6.4
+  time_ls: 0.01
+selected:
+  lr: 0.001
+  space_ls: 6.4
+  time_ls: 0.02
+selected_key: lr0.001_ls6.4_lt0.02
+not_eligible: {}

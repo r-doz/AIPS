@@ -1,0 +1,23 @@
+spatial:
+- type: rbf
+  params:
+    lengthscale: 6.400000095367432
+    variance: 2.280992031097412
+- type: rbf
+  params:
+    lengthscale: 0.009999999776482582
+    variance: 0.46206381916999817
+temporal:
+- type: rbf
+  params:
+    lengthscale: 0.03999999910593033
+    variance: 0.1566011905670166
+- type: periodic
+  params:
+    lengthscale: 0.800000011920929
+    variance: 0.6772816777229309
+    period: 0.10186436027288437
+spatial_composition: sum
+temporal_composition: sum
+spacetime_composition: product
+noise_var: 0.0009999999310821295

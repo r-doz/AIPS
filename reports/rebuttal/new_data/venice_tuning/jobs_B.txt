@@ -1,0 +1,16 @@
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_1/val_may_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_1/val_may_w2.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_1/val_nov_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_1/val_nov_w2.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_2/val_may_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_2/val_may_w2.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_2/val_nov_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls3.2_lt0.01/seed_2/val_nov_w2.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_1/val_may_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_1/val_may_w2.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_1/val_nov_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_1/val_nov_w2.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_2/val_may_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_2/val_may_w2.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_2/val_nov_w1.yaml
+/home/rdoz/PhD/AIPS/reports/rebuttal/new_data/venice_tuning/configs/lr0.001_ls6.4_lt0.01/seed_2/val_nov_w2.yaml

@@ -1,0 +1,20 @@
+stage: B
+parameter: space_ls
+values:
+- 0.1
+- 0.2
+- 0.4
+- 0.8
+- 1.6
+- 3.2
+- 6.4
+start:
+  lr: 0.001
+  space_ls: 0.2
+  time_ls: 0.01
+selected:
+  lr: 0.001
+  space_ls: 6.4
+  time_ls: 0.01
+selected_key: lr0.001_ls6.4_lt0.01
+not_eligible: {}
