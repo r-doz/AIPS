@@ -1,0 +1,20 @@
+dates:
+- '2025-11-15'
+- '2025-11-16'
+- '2025-11-17'
+num_observations: 147
+aggregation: pooled_first_three_test_days
+metrics:
+  mean_ll_obs: -0.28886996714694524
+  mae_obs: 0.20716455199588565
+  rmse_obs: 0.502381730224851
+  wasserstein: 0.19389695129636011
+  mean_ll_daily: -2.9036524628086613
+  mae_daily: 2.7192043668469625
+  rmse_daily: 2.8026523385385964
+  daily_delta_corr: null
+  daily_direction_accuracy_moving: 1.0
+  accuracy: 0.034013605442176874
+  precision: 0.034013605442176874
+  recall: 1.0
+  f1: 0.06578947368421054

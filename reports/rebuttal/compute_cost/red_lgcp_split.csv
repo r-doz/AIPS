@@ -1,0 +1,2 @@
+M,sec_per_step,train_min_estimate,predict_sec,n_train,n_test,minibatch,num_mc,num_steps
+300,0.06326247949982644,5.271873291652203,0.024940531999163795,33516,343,1024,32,5000

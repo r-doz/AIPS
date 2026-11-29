@@ -1,0 +1,7 @@
+method,seconds,exit
+LAP,1.6,0
+GCMP,1.6,0
+Poisson GLM,1.8,0
+GNN,30.8,0
+ConvLSTM,47.0,0
+Red-LGCP,326.6,0

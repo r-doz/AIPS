@@ -1,0 +1,25 @@
+intercept: -2.17181069752411
+coefficients:
+  longitude: 0.0012943143679416628
+  latitude: 0.024713630217652365
+  t_norm: 0.10597670119083873
+  chl: 0.1378248906962202
+  thetao: 0.11956644939976757
+  is_holiday: -0.2690333447015868
+  is_weekend: -0.6224280723705068
+  fishing_block: -0.6772874292453157
+  cell_lag_1: 0.21103964851473114
+  cell_lag_7: 0.03395557343124145
+  salinity: 0.0073435646201081214
+  ais_vessels_count_lag_2: 0.02771014019235911
+  ais_vessels_count_lag_3: 0.02538976105697152
+  ais_vessels_count_lag_4: 0.029991425563408326
+  ais_vessels_count_lag_5: 0.0779364133529176
+  ais_vessels_count_lag_6: 0.08173017128001399
+  ais_vessels_count_lag_8: -0.005811026670285606
+  ais_vessels_count_lag_9: 0.035361362476828445
+  ais_vessels_count_lag_10: 0.07793888885722994
+  ais_vessels_count_lag_11: 0.02487550493948456
+  ais_vessels_count_lag_12: 0.02018830368936211
+  ais_vessels_count_lag_13: 0.02908490137812904
+  ais_vessels_count_lag_14: 0.07689178273336375
