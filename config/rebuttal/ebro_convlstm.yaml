@@ -1,0 +1,51 @@
+years:
+- 2024
+- 2025
+parquet_path: data/processed/ebro_vGearAndFlag/cpr_gfw.parquet
+target_col: ais_vessels_count
+split_strategy: fixed_test_window
+train_fraction: 0.9
+data_seed: 42
+test_start_date: '2025-05-01'
+test_end_date: '2025-05-07'
+covariate_cols:
+- chl
+- thetao
+- is_holiday
+- is_weekend
+- salinity
+- cell_lag_1
+- cell_lag_7
+standardize_features: true
+seq_length: 3
+hidden_channels: 4
+num_layers: 2
+kernel_size: 3
+dropout: 0.2
+lr: 0.01
+num_epochs: 300
+torch_seed: 0
+device: cpu
+log_every: 25
+report_root: reports/rebuttal/ebro/runs/convlstm
+model_family: ebro
+run_name: ebro_convlstm
+lag_features:
+  enabled: true
+  mode: observed_past
+  target_col: ais_vessels_count
+  date_col: date
+  cell_cols:
+  - longitude
+  - latitude
+  cell_lags:
+  - 1
+  - 7
+  cell_rolling_windows:
+  - 7
+  daily_total_lags:
+  - 1
+  - 7
+  daily_total_rolling_windows:
+  - 7
+  fillna_value: 0.0

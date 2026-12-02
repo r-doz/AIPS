@@ -1,0 +1,8 @@
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_1/2025_val_may_w1.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_1/2025_val_may_w2.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_1/2025_val_nov_w1.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_1/2025_val_nov_w2.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_2/2025_val_may_w1.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_2/2025_val_may_w2.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_2/2025_val_nov_w1.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro/configs/validation/seed_2/2025_val_nov_w2.yaml
