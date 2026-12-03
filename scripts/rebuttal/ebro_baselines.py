@@ -11,7 +11,6 @@ import argparse
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import yaml
 
@@ -19,16 +18,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts/rebuttal"))
 
-from r1_common import (
+from r1_common import cell_key, load_module
+from ebro_protocol import (
     ALL_WEEKS,
-    SEEDS,
-    VAL_WEEKS,
-    cell_key,
-    hurdle_mean,
-    hurdle_scores,
-    load_module,
+    PARQUET_BASE,
+    YEARS,
+    baseline_fingerprint,
+    dataset_fingerprint,
 )
-from r1_neural import load_cfg, make_tasks, run_tasks
 
 OUT = ROOT / "reports/rebuttal/ebro"
 PRED = OUT / "baselines"
@@ -38,9 +35,9 @@ CONVLSTM_CONFIG = "config/rebuttal/ebro_convlstm.yaml"
 
 
 def panel() -> pd.DataFrame:
-    base = ROOT / "data/processed/ebro_vGearAndFlag/cpr_gfw"
+    base = ROOT / PARQUET_BASE.removesuffix(".parquet")
     df = pd.concat(
-        [pd.read_parquet(ROOT / f"{base}_{year}.parquet") for year in (2024, 2025)],
+        [pd.read_parquet(ROOT / f"{base}_{year}.parquet") for year in YEARS],
         ignore_index=True,
     )
     df["date"] = pd.to_datetime(df["date"])
@@ -56,11 +53,8 @@ def lap_gcmp(df: pd.DataFrame) -> list[pd.DataFrame]:
         ["ci", "cj"]
     ).cumcount()
     out = []
-    from r1_common import TEST_WEEKS
-
-    weeks = [("val",) + w for w in VAL_WEEKS] + [("test",) + w for w in TEST_WEEKS]
     for model in ("LAP", "GCMP"):
-        for split, name, start, end, month in weeks:
+        for split, name, start, end, month in ALL_WEEKS:
             q = p[(p.date >= start) & (p.date <= end)].copy()
             out.append(
                 pd.DataFrame(
@@ -84,6 +78,9 @@ def lap_gcmp(df: pd.DataFrame) -> list[pd.DataFrame]:
 def glm_predictions() -> pd.DataFrame:
     mod = load_module("ebro_glm", str(ROOT / "scripts/14_train_window_poisson_glm.py"))
     cfg = yaml.safe_load(GLM_CONFIG.read_text())
+    selected_path = OUT / "tuning/poisson_glm_selected.yaml"
+    selected = yaml.safe_load(selected_path.read_text())["selected"]
+    cfg.update(selected)
     raw = mod.load_parquet_years(str(ROOT / cfg["parquet_path"]), cfg["years"])
     raw["date"] = pd.to_datetime(raw["date"])
     if cfg.get("lag_features") is None:
@@ -143,57 +140,109 @@ def hurdle_glm_predictions() -> pd.DataFrame:
         "ebro_hurdle_glm", str(ROOT / "scripts/rebuttal/r1_hurdle_glm.py")
     )
     mod.BASE_CONFIG = str(GLM_CONFIG.relative_to(ROOT))
-    mod.OUT = OUT
-    mod.PRED_DIR = PRED
-    mod.HP_DIR = OUT / "tuning/hurdle_glm"
-    mod.main()
-    path = PRED / "hurdle_glm.parquet"
-    return pd.read_parquet(path)
-
-
-def neural_predictions(args: argparse.Namespace) -> pd.DataFrame:
-    gnn_cfg = load_cfg("gnn", GNN_CONFIG)
-    conv_cfg = load_cfg("convlstm", CONVLSTM_CONFIG)
-    from r1_common import TEST_WEEKS
-
-    test = [("test",) + w for w in TEST_WEEKS]
-    val = [("val",) + w for w in VAL_WEEKS]
-    tasks = (
-        make_tasks("GNN", "gnn", "poisson", gnn_cfg, val + test, SEEDS)
-        + make_tasks("GNN-hurdle", "gnn", "hurdle", gnn_cfg, val + test, SEEDS)
-        + make_tasks("ConvLSTM-lag", "convlstm", "poisson", conv_cfg, val + test, SEEDS)
-        + make_tasks(
-            "ConvLSTM-lag-hurdle", "convlstm", "hurdle", conv_cfg, val + test, SEEDS
+    mod.VAL_WEEKS = [week[1:] for week in ALL_WEEKS if week[0] == "val"]
+    hp_path = OUT / "tuning/hurdle_glm_selected.yaml"
+    selected = yaml.safe_load(hp_path.read_text())["selected"]
+    features = mod.Features()
+    rows = []
+    for split, name, start, end, month in ALL_WEEKS:
+        Xtr, ytr, Xte, yte, wte = features.split(selected["window_size"], start, end)
+        positive = ytr > 0
+        p = mod.fit_logit(
+            Xtr, positive.astype(int), selected["alpha_logit"]
+        ).predict_proba(Xte)[:, 1]
+        lam = mod.predict_ztp(
+            mod.fit_ztp(Xtr[positive], ytr[positive], selected["alpha_ztp"]), Xte
         )
-    )
-    os_workers = getattr(args, "workers", 6)
-    import os
+        ci, cj = cell_key(wte.longitude, wte.latitude)
+        rows.append(
+            pd.DataFrame(
+                {
+                    "model": "Hurdle GLM",
+                    "seed": 1,
+                    "split": split,
+                    "week": name,
+                    "month": month,
+                    "date": pd.to_datetime(wte["date"].values).normalize(),
+                    "ci": ci,
+                    "cj": cj,
+                    "y": yte,
+                    "p": p,
+                    "lam": lam,
+                }
+            )
+        )
+    return pd.concat(rows, ignore_index=True)
 
-    os.environ["R1_WORKERS"] = str(os_workers)
-    return run_tasks(tasks)
+
+def saved_baseline(name: str, build) -> pd.DataFrame:
+    destination = PRED / f"{name.lower().replace(' ', '_')}.parquet"
+    fingerprint = dataset_fingerprint()
+    model_fingerprint = baseline_fingerprint(name)
+    if destination.is_file():
+        try:
+            frame = pd.read_parquet(destination)
+            groups = frame.groupby(["seed", "split", "week"]).size()
+            if (
+                len(groups) == len(ALL_WEEKS)
+                and (groups == 86 * 7).all()
+                and "dataset_fingerprint" in frame
+                and frame.dataset_fingerprint.eq(fingerprint).all()
+                and "model_fingerprint" in frame
+                and frame.model_fingerprint.eq(model_fingerprint).all()
+            ):
+                print(f"[{name}] reuse validated output {destination}", flush=True)
+                return frame
+        except (OSError, ValueError, KeyError, pd.errors.ArrowInvalid):
+            pass
+    frame = build()
+    frame["dataset_fingerprint"] = fingerprint
+    frame["model_fingerprint"] = model_fingerprint
+    groups = frame.groupby(["seed", "split", "week"]).size()
+    if len(groups) != len(ALL_WEEKS) or not (groups == 86 * 7).all():
+        raise RuntimeError(
+            f"Incomplete {name} predictions: {len(groups)}/{len(ALL_WEEKS)} windows"
+        )
+    temporary = destination.with_suffix(".tmp.parquet")
+    frame.to_parquet(temporary, index=False)
+    temporary.replace(destination)
+    return frame
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--skip-neural", action="store_true")
-    ap.add_argument("--workers", type=int, default=6)
-    args = ap.parse_args()
+    ap.parse_args()
 
     PRED.mkdir(parents=True, exist_ok=True)
-    parts = lap_gcmp(panel())
-    parts.append(glm_predictions())
-    parts.append(hurdle_glm_predictions())
-    if not args.skip_neural:
-        parts.append(neural_predictions(args))
+    current_panel = panel()
+    parts = [
+        saved_baseline(
+            model,
+            lambda model=model: pd.concat(
+                [
+                    part
+                    for part in lap_gcmp(current_panel)
+                    if part.model.iloc[0] == model
+                ],
+                ignore_index=True,
+            ),
+        )
+        for model in ("LAP", "GCMP")
+    ]
+    parts.append(saved_baseline("GLM", glm_predictions))
+    parts.append(saved_baseline("Hurdle GLM", hurdle_glm_predictions))
     pred = pd.concat(parts, ignore_index=True)
     pred["date"] = pd.to_datetime(pred["date"])
-    pred.to_parquet(PRED / "ebro_predictions.parquet", index=False)
+    destination = PRED / "classical_predictions.parquet"
+    temp = destination.with_suffix(".tmp.parquet")
+    pred.to_parquet(temp, index=False)
+    temp.replace(destination)
     yaml.safe_dump(
         {"models": sorted(pred.model.unique()), "rows": len(pred)},
-        (PRED / "ebro_predictions.yaml").open("w"),
+        (PRED / "classical_predictions.yaml").open("w"),
         sort_keys=False,
     )
-    print(f"Saved {len(pred):,} prediction rows → {PRED / 'ebro_predictions.parquet'}")
+    print(f"Saved {len(pred):,} prediction rows → {destination}")
     return 0
 
 

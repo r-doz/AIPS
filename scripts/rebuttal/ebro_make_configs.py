@@ -10,27 +10,17 @@ from pathlib import Path
 import yaml
 
 from svgp_residual import ROOT
-
-VAL_WEEKS = [
-    ("2025_val_may_w1", "2025-04-21", "2025-04-27", "may"),
-    ("2025_val_may_w2", "2025-04-28", "2025-05-04", "may"),
-    ("2025_val_nov_w1", "2025-10-20", "2025-10-26", "november"),
-    ("2025_val_nov_w2", "2025-10-27", "2025-11-02", "november"),
-]
-TEST_WEEKS = [
-    (
-        f"2025_{month}_{day:02d}_{day + 6:02d}",
-        f"2025-{month_no:02d}-{day:02d}",
-        f"2025-{month_no:02d}-{day + 6:02d}",
-        month,
-    )
-    for month, month_no in (("may", 5), ("november", 11))
-    for day in (1, 8, 15, 22)
-]
+from ebro_protocol import TEST_WEEKS, VAL_WEEKS, YEARS, dataset_fingerprint
 
 
 def base_config() -> dict:
-    return yaml.safe_load((ROOT / "config/rebuttal/ebro_redlgcp.yaml").read_text())
+    cfg = yaml.safe_load((ROOT / "config/rebuttal/ebro_redlgcp.yaml").read_text())
+    if cfg["years"] != YEARS:
+        raise ValueError(
+            f"Config years {cfg['years']} differ from central Ebro years {YEARS}"
+        )
+    cfg["ebro_data_fingerprint"] = dataset_fingerprint()
+    return cfg
 
 
 def write(path: Path, cfg: dict) -> str:

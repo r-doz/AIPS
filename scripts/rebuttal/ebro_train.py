@@ -7,18 +7,18 @@ import argparse
 
 import torch
 
-from twostage_hurdle import load_train_module
-
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     args = ap.parse_args()
 
+    from twostage_hurdle import load_train_module
+
     mod = load_train_module()
     cfg = mod.base.load_config(args.config)
     cfg["kernel_config"]["spacetime_composition"] = cfg["model"].get(
-        "spatial_composition", "sum"
+        "spacetime_composition", "product"
     )
     if cfg.get("dtype", "float32") == "float64":
         set_dtype = torch.set_default_dtype

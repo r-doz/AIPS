@@ -1,0 +1,2 @@
+/home/samuele/projects/AIPS/reports/rebuttal/ebro_smoke/configs/redlgcp_val_smoke.yaml
+/home/samuele/projects/AIPS/reports/rebuttal/ebro_smoke/configs/redlgcp_test_smoke.yaml

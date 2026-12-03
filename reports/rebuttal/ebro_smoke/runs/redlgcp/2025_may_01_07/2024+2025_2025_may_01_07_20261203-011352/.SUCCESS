@@ -1,0 +1,6 @@
+{
+  "config": "reports/rebuttal/ebro_smoke/configs/redlgcp_smoke.yaml",
+  "config_sha256": "6ca5a17b5b32e791397ba1306f91df2da0e00eb61484764c523a22d1c07b9d96",
+  "completed_at": "2026-12-03T01:13:55+0100",
+  "prediction_rows": 602
+}

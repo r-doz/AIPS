@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Coordinate-search tuning for Red-LGCP on the Ebro validation weeks.
-
-Stages: lr -> spatial lengthscale -> temporal lengthscale -> tau.
-Uses seed 1-2 and the four validation weeks before May/November 2025.
-"""
+"""Tune Red-LGCP on Ebro validation weeks; stages inherit previous selections."""
 
 from __future__ import annotations
 
@@ -15,15 +11,10 @@ import numpy as np
 import pandas as pd
 import yaml
 
+import ebro_protocol
 from svgp_residual import ROOT
 
 OUT = ROOT / "reports/rebuttal/ebro/tuning"
-VAL_WEEKS = [
-    ("2025_val_may_w1", "2025-04-21", "2025-04-27"),
-    ("2025_val_may_w2", "2025-04-28", "2025-05-04"),
-    ("2025_val_nov_w1", "2025-10-20", "2025-10-26"),
-    ("2025_val_nov_w2", "2025-10-27", "2025-11-02"),
-]
 GRID = {
     "lr": [0.01, 0.001, 0.0001],
     "spatial_ls": [0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4],
@@ -32,213 +23,259 @@ GRID = {
 DEFAULT = {"lr": 0.001, "spatial_ls": 0.2, "temporal_ls": 0.01}
 
 
-def key(setting: dict) -> str:
+def setting_key(setting: dict) -> str:
     return (
         f"lr{setting['lr']:g}_ls{setting['spatial_ls']:g}_lt{setting['temporal_ls']:g}"
     )
 
 
-def apply_setting(base: dict, setting: dict) -> dict:
-    cfg = copy.deepcopy(base)
-    cfg["lr"] = float(setting["lr"])
-    spatial = cfg["model"]["spatial_kernels"]
-    spatial[0]["hyperparameters"]["lengthscale"] = float(setting["spatial_ls"])
-    temporal = cfg["model"]["temporal_kernels"]
-    rbf = next(k for k in temporal if k["type"].lower() == "rbf")
-    rbf["hyperparameters"]["lengthscale"] = float(setting["temporal_ls"])
-    cfg["ebro_tuning_setting"] = key(setting)
-    return cfg
-
-
-def selection(stage: str) -> dict:
+def selected(stage: str) -> dict:
     path = OUT / f"selection_{stage}.yaml"
-    if not path.exists():
-        raise FileNotFoundError(f"Run selection for stage {stage}: {path}")
-    return yaml.safe_load(path.read_text())["selected"]
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing prior-stage selection: {path}")
+    result = yaml.safe_load(path.read_text())
+    if result.get("dataset_fingerprint") != ebro_protocol.dataset_fingerprint():
+        raise ValueError(f"Selection {path} belongs to a different Ebro dataset")
+    return result["selected"]
+
+
+def configured(base: dict, params: dict) -> dict:
+    cfg = copy.deepcopy(base)
+    cfg["lr"] = float(params["lr"])
+    spatial = [
+        kernel
+        for kernel in cfg["model"]["spatial_kernels"]
+        if kernel["type"].lower() == "rbf"
+    ]
+    long_kernel = max(
+        spatial, key=lambda kernel: float(kernel["hyperparameters"]["lengthscale"])
+    )
+    long_kernel["hyperparameters"]["lengthscale"] = float(params["spatial_ls"])
+    temporal = next(
+        kernel
+        for kernel in cfg["model"]["temporal_kernels"]
+        if kernel["type"].lower() == "rbf"
+    )
+    temporal["hyperparameters"]["lengthscale"] = float(params["temporal_ls"])
+    cfg["ebro_tuning_setting"] = setting_key(params)
+    return cfg
 
 
 def make(stage: str) -> None:
     base = yaml.safe_load((ROOT / "config/rebuttal/ebro_redlgcp.yaml").read_text())
-    parameter = stage
+    if base.get("years") != ebro_protocol.YEARS:
+        raise ValueError(
+            f"Config years {base.get('years')} differ from protocol {ebro_protocol.YEARS}"
+        )
+    fingerprint = ebro_protocol.dataset_fingerprint()
+    base["ebro_data_fingerprint"] = fingerprint
+    previous_stage = {"lr": None, "spatial_ls": "lr", "temporal_ls": "spatial_ls"}[
+        stage
+    ]
     previous = (
-        None if stage == "lr" else ("lr" if stage == "spatial_ls" else "spatial_ls")
+        DEFAULT if previous_stage is None else {**DEFAULT, **selected(previous_stage)}
     )
-    start = DEFAULT if previous is None else selection(previous)
     jobs = []
     for value in GRID[stage]:
-        setting = {**start, stage: value}
-        k = key(setting)
-        for seed in (1, 2):
-            for name, start_date, end_date in VAL_WEEKS:
-                cfg = apply_setting(base, setting)
+        params = {**DEFAULT, **previous, stage: value}
+        key = setting_key(params)
+        for seed in ebro_protocol.TUNING_SEEDS:
+            for name, start, end, _month in ebro_protocol.VAL_WEEKS:
+                cfg = configured(base, params)
                 cfg.update(
                     np_seed=seed,
                     data_seed=seed,
                     torch_seed=seed,
-                    test_start_date=start_date,
-                    test_end_date=end_date,
+                    test_start_date=start,
+                    test_end_date=end,
                     run_name=name,
                     model_family=name,
-                    report_root=str(OUT / "runs" / k / f"seed_{seed}" / "runs"),
+                    report_root=str(OUT / "runs" / key / f"seed_{seed}" / "runs"),
                 )
-                path = OUT / "configs" / k / f"seed_{seed}" / f"{name}.yaml"
+                path = OUT / "configs" / key / f"seed_{seed}" / f"{name}.yaml"
                 path.parent.mkdir(parents=True, exist_ok=True)
-                yaml.safe_dump(cfg, path.open("w"), sort_keys=False)
-                run = OUT / "runs" / k / f"seed_{seed}" / "runs" / name
-                complete = (
-                    any(
-                        p.glob("model.pt") and p.glob("hurdle_predictions.csv")
-                        for p in run.glob("*")
-                    )
-                    if run.exists()
-                    else False
-                )
-                if not complete:
-                    jobs.append(str(path))
+                path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+                jobs.append(str(path))
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"jobs_{stage}.txt").write_text("".join(j + "\n" for j in jobs))
-    print(f"[make {stage}] {len(jobs)} runs")
-
-
-def is_complete(run_dir: Path) -> bool:
-    return any(
-        (p / "model.pt").exists() and (p / "hurdle_predictions.csv").exists()
-        for p in run_dir.glob("*")
-    )
+    (OUT / f"jobs_{stage}.txt").write_text("".join(f"{job}\n" for job in jobs))
+    print(f"[make {stage}] wrote {len(jobs)} config paths")
 
 
 def select(stage: str) -> None:
+    previous_stage = {"lr": None, "spatial_ls": "lr", "temporal_ls": "spatial_ls"}[
+        stage
+    ]
     previous = (
-        None if stage == "lr" else ("lr" if stage == "spatial_ls" else "spatial_ls")
+        DEFAULT if previous_stage is None else {**DEFAULT, **selected(previous_stage)}
     )
-    start = DEFAULT if previous is None else selection(previous)
-    settings = [{**start, stage: value} for value in GRID[stage]]
+    params_grid = [{**DEFAULT, **previous, stage: value} for value in GRID[stage]]
+    import ik_score
+    from ebro_train_many import config_hash, valid_run
+
+    ik_score.BASE = OUT
     rows = []
     missing = {}
-    for setting in settings:
-        k = key(setting)
-        for seed in (1, 2):
-            for name, *_ in VAL_WEEKS:
-                run = OUT / "runs" / k / f"seed_{seed}" / "runs" / name
-                complete = (
-                    next((p for p in run.glob("*") if (p / "model.pt").exists()), None)
-                    if run.exists()
+    for params in params_grid:
+        key = setting_key(params)
+        for seed in ebro_protocol.TUNING_SEEDS:
+            for name, *_ in ebro_protocol.VAL_WEEKS:
+                run_parent = OUT / "runs" / key / f"seed_{seed}" / "runs" / name
+                config_path = OUT / "configs" / key / f"seed_{seed}" / f"{name}.yaml"
+                run = (
+                    next(
+                        (
+                            path
+                            for path in run_parent.glob("*")
+                            if valid_run(path, config_hash(config_path), 86 * 7)
+                        ),
+                        None,
+                    )
+                    if run_parent.exists() and config_path.is_file()
                     else None
                 )
-                if complete is None:
-                    missing.setdefault(k, []).append(f"seed_{seed}/{name}")
+                if run is None:
+                    missing.setdefault(key, []).append(f"seed_{seed}/{name}")
                     continue
-                df = pd.read_csv(complete / "hurdle_predictions.csv")
-                ll = df.get("log_lik")
-                rmse = float(
-                    yaml.safe_load((complete / "metrics_nogate.yaml").read_text()).get(
-                        "rmse_daily", np.nan
-                    )
-                )
-                if ll is not None:
-                    mean_ll = float(np.asarray(ll, float).mean())
-                else:
-                    mean_ll = float(
-                        yaml.safe_load(
-                            (complete / "metrics_nogate.yaml").read_text()
-                        ).get("log_lik", np.nan)
-                    )
+                score = ik_score.score((key, run))
+                metrics = yaml.safe_load((run / "metrics_nogate.yaml").read_text())
                 rows.append(
                     {
-                        "setting": k,
+                        "setting": key,
                         "seed": seed,
                         "week": name,
-                        "log_lik": mean_ll,
-                        "rmse_daily_nogate": rmse,
+                        "log_lik": float(score["log_lik"]),
+                        "rmse_daily_nogate": float(metrics["rmse_daily"]),
                     }
                 )
-    df = pd.DataFrame(rows)
-    if df.empty:
-        raise RuntimeError("No completed tuning runs found")
-    agg = (
-        df.groupby(["setting", "week"])[["log_lik", "rmse_daily_nogate"]]
+
+    expected_runs = (
+        len(params_grid)
+        * len(ebro_protocol.TUNING_SEEDS)
+        * len(ebro_protocol.VAL_WEEKS)
+    )
+    frame = pd.DataFrame(rows)
+    if (
+        len(frame) != expected_runs
+        or frame.duplicated(["setting", "seed", "week"]).any()
+    ):
+        raise RuntimeError(
+            f"Tuning {stage} incomplete: {len(frame)}/{expected_runs}; missing={missing}"
+        )
+    week_scores = (
+        frame.groupby(["setting", "week"])[["log_lik", "rmse_daily_nogate"]]
         .mean()
         .reset_index()
     )
     for metric, higher in (("log_lik", True), ("rmse_daily_nogate", False)):
 
-        def relative(x: pd.Series, metric_higher: bool = higher) -> pd.Series:
-            lo, hi = float(x.min()), float(x.max())
-            if hi - lo < 1e-12:
-                z = pd.Series(1.0, index=x.index)
-            elif metric_higher:
-                z = (x - lo) / (hi - lo)
-            else:
-                z = (hi - x) / (hi - lo)
-            return z
+        def normalize(values: pd.Series, maximize: bool = higher) -> pd.Series:
+            low, high = float(values.min()), float(values.max())
+            if high - low < 1e-12:
+                return pd.Series(1.0, index=values.index)
+            return (
+                (values - low) / (high - low)
+                if maximize
+                else (high - values) / (high - low)
+            )
 
-        agg[f"rel_{metric}"] = agg.groupby("week", sort=False)[metric].transform(
-            relative
-        )
-    table = agg.groupby("setting")[["rel_log_lik", "rel_rmse_daily_nogate"]].mean()
-    table["combined_relative_score"] = table.mean(axis=1)
-    table = table.sort_values("combined_relative_score", ascending=False)
-    table.to_csv(OUT / f"selection_{stage}.csv")
-    best = table.index[0]
-    sel = next(s for s in settings if key(s) == best)
+        week_scores[f"relative_{metric}"] = week_scores.groupby("week")[
+            metric
+        ].transform(normalize)
+    scores = week_scores.groupby("setting")[
+        ["relative_log_lik", "relative_rmse_daily_nogate"]
+    ].mean()
+    scores["combined_relative_score"] = scores.mean(axis=1)
+    scores = scores.sort_values("combined_relative_score", ascending=False)
+    OUT.mkdir(parents=True, exist_ok=True)
+    scores.to_csv(OUT / f"selection_{stage}.csv")
+    winner = scores.index[0]
+    params = next(item for item in params_grid if setting_key(item) == winner)
     yaml.safe_dump(
         {
             "stage": stage,
-            "parameter": stage,
-            "selected": sel,
-            "selected_key": best,
+            "selected": params,
+            "selected_key": winner,
             "missing": missing,
+            "dataset_fingerprint": ebro_protocol.dataset_fingerprint(),
         },
         (OUT / f"selection_{stage}.yaml").open("w"),
         sort_keys=False,
     )
-    print(table)
-    print(f"Selected {stage}: {sel}")
+    print(scores)
+    print(f"Selected {stage}: {params}")
 
 
 def tune_tau() -> None:
-    stage = selection("temporal_ls")
-    k = key(stage)
-    tau_grid = np.round(np.arange(0.01, 1.0, 0.01), 2)
-    acc, f1 = [], []
-    for seed in (1, 2):
-        for name, *_ in VAL_WEEKS:
-            run = OUT / "runs" / k / f"seed_{seed}" / "runs" / name
-            run = next(
-                (p for p in run.glob("*") if (p / "hurdle_predictions.csv").exists()),
-                None,
+    params = selected("temporal_ls")
+    key = setting_key(params)
+    from ebro_train_many import config_hash, valid_run
+
+    threshold_grid = np.round(np.arange(0.01, 1.0, 0.01), 2)
+    accuracies, f1_scores = [], []
+    for seed in ebro_protocol.TUNING_SEEDS:
+        for name, *_ in ebro_protocol.VAL_WEEKS:
+            parent = OUT / "runs" / key / f"seed_{seed}" / "runs" / name
+            cfg_path = OUT / "configs" / key / f"seed_{seed}" / f"{name}.yaml"
+            run = (
+                next(
+                    (
+                        path
+                        for path in parent.glob("*")
+                        if valid_run(path, config_hash(cfg_path), 86 * 7)
+                    ),
+                    None,
+                )
+                if parent.exists() and cfg_path.is_file()
+                else None
             )
             if run is None:
-                continue
-            df = pd.read_csv(run / "hurdle_predictions.csv")
-            obs = df.observed.to_numpy() > 0
+                raise RuntimeError(
+                    f"Missing valid validation run for seed {seed}, {name}"
+                )
+            pred = pd.read_csv(run / "hurdle_predictions.csv")
+            observed = pred.observed.to_numpy() > 0
             threshold = np.clip(
-                tau_grid[None, :] + df.p_active_std.to_numpy()[:, None], 1e-6, 1.0
+                threshold_grid[None, :] + pred.p_active_std.to_numpy()[:, None],
+                1e-6,
+                1.0,
             )
-            pred = df.p_active_mean.to_numpy()[:, None] >= threshold
-            tp = (pred & obs[:, None]).sum(0)
-            npred = pred.sum(0)
-            prec = np.divide(tp, npred, out=np.zeros(len(tau_grid)), where=npred > 0)
-            rec = tp / obs.sum() if obs.sum() else np.zeros(len(tau_grid))
-            acc.append((pred == obs[:, None]).mean(0))
-            f1.append(
+            active = pred.p_active_mean.to_numpy()[:, None] >= threshold
+            true_positive = (active & observed[:, None]).sum(axis=0)
+            predicted_positive = active.sum(axis=0)
+            precision = np.divide(
+                true_positive,
+                predicted_positive,
+                out=np.zeros(len(threshold_grid)),
+                where=predicted_positive > 0,
+            )
+            recall = (
+                true_positive / observed.sum()
+                if observed.sum()
+                else np.zeros(len(threshold_grid))
+            )
+            accuracies.append((active == observed[:, None]).mean(axis=0))
+            f1_scores.append(
                 np.divide(
-                    2 * prec * rec,
-                    prec + rec,
-                    out=np.zeros(len(tau_grid)),
-                    where=(prec + rec) > 0,
+                    2 * precision * recall,
+                    precision + recall,
+                    out=np.zeros(len(threshold_grid)),
+                    where=(precision + recall) > 0,
                 )
             )
+
+    accuracy_curve = np.mean(accuracies, axis=0)
+    f1_curve = np.mean(f1_scores, axis=0)
     curve = pd.DataFrame(
-        {"tau": tau_grid, "val_accuracy": np.mean(acc, 0), "val_f1": np.mean(f1, 0)}
+        {"tau": threshold_grid, "val_accuracy": accuracy_curve, "val_f1": f1_curve}
     )
-    ia, jf = int(np.argmax(curve.val_accuracy)), int(np.argmax(curve.val_f1))
+    best_accuracy, best_f1 = int(np.argmax(accuracy_curve)), int(np.argmax(f1_curve))
     result = {
-        "setting": k,
-        "tau_acc": float(tau_grid[ia]),
-        "tau_f1": float(tau_grid[jf]),
-        "val_accuracy": float(curve.val_accuracy[ia]),
-        "val_f1": float(curve.val_f1[jf]),
+        "setting": key,
+        "tau_acc": float(threshold_grid[best_accuracy]),
+        "tau_f1": float(threshold_grid[best_f1]),
+        "val_accuracy": float(accuracy_curve[best_accuracy]),
+        "val_f1": float(f1_curve[best_f1]),
+        "dataset_fingerprint": ebro_protocol.dataset_fingerprint(),
     }
     curve.to_csv(OUT / "tau_curve.csv", index=False)
     yaml.safe_dump(result, (OUT / "tau.yaml").open("w"), sort_keys=False)
@@ -246,12 +283,12 @@ def tune_tau() -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["make", "select", "tau"])
-    ap.add_argument("stage", nargs="?", choices=["lr", "spatial_ls", "temporal_ls"])
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("step", choices=["make", "select", "tau"])
+    parser.add_argument("stage", nargs="?", choices=["lr", "spatial_ls", "temporal_ls"])
+    args = parser.parse_args()
     if args.step in ("make", "select") and args.stage is None:
-        ap.error("stage is required for make/select")
+        parser.error("stage is required for make/select")
     if args.step == "make":
         make(args.stage)
     elif args.step == "select":
