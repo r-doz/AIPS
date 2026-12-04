@@ -1,0 +1,13 @@
+accuracy: 0.9584717607973422
+daily_delta_corr: -0.025970784829703778
+daily_direction_accuracy_moving: 1.0
+f1: 0.0
+mae_daily: 1.1784672143557182
+mae_obs: 0.016826939657670664
+mean_ll_daily: -1.3648870122126535
+mean_ll_obs: -0.14902994717983942
+precision: 0.0
+recall: 0.0
+rmse_daily: 1.666602857749051
+rmse_obs: 0.116950554257366
+wasserstein: 0.010963718701316785

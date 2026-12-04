@@ -1,0 +1,10 @@
+selected:
+  window_size: 7
+  poisson_alpha: 0.01
+validation_weeks:
+- 2025_val_may_w1
+- 2025_val_may_w2
+- 2025_val_nov_w1
+- 2025_val_nov_w2
+criterion: relative mean log-likelihood and daily-total RMSE
+dataset_fingerprint: 38664fa9b2157556c80384f6d89931e954ce26102c1b3e8a0ee93a192d37a6d7

@@ -1,0 +1,17 @@
+config: config/rebuttal/ebro_convlstm.yaml
+head: poisson
+grid:
+  seq_length:
+  - 3
+  - 7
+  - 14
+  lr:
+  - 0.001
+  - 0.01
+seed: 0
+criterion: mean log-likelihood over the 4 validation weeks
+selected:
+  seq_length: 3
+  lr: 0.01
+score: -0.31254574341947866
+dataset_fingerprint: 38664fa9b2157556c80384f6d89931e954ce26102c1b3e8a0ee93a192d37a6d7

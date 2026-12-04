@@ -1,5 +1,7 @@
 # Red-LGCP configuration for the Ebro Delta, starting from the definitive 2024-2025 settings.
 # Data: 86-cell Ebro grid, 2022-2025 processed parquet files.
+dtype: float64
+ik_dtype: float64
 years:
 - 2024
 - 2025

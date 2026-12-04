@@ -61,7 +61,9 @@ def main(cfg: dict):
     base.set_seeds(cfg.get("np_seed", 0))
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
+    #
     torch.set_default_dtype(torch.float32)
+    #
 
     out_dir = (
         Path(cfg["report_root"]) / cfg["model_family"]

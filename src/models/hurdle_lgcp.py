@@ -97,15 +97,38 @@ class HurdleSparseLGCP(SparseLGCP):
         eps = torch.randn(num_mc, self.M, device=self.device, dtype=Z.dtype)
         U = self.m.unsqueeze(0) + eps @ Lq.T
         eta = self.alpha + (cov_b @ self.beta).unsqueeze(0) + U @ A.T
-        lam = torch.exp(eta)
-        log_trunc = y_b * eta - lam - torch.lgamma(y_b + 1.0) - _log1mexp_neg(eta, lam)
-        ll_cnt = (log_trunc * pos).sum(dim=1).mean()
+
+        #
+        active = y_b > 0
+
+        eta_pos = eta[:, active]
+        y_pos = y_b[active]
+
+        lam = torch.exp(eta_pos)
+
+        #
+        if torch.is_anomaly_enabled() and eta_pos.numel() > 0:
+            print("Active eta min:", eta_pos.min().item())
+            print("Active eta max:", eta_pos.max().item())
+            print("Active lambda max:", lam.max().item())
+        #
+
+        log_trunc = (
+            y_pos * eta_pos
+            - lam
+            - torch.lgamma(y_pos + 1.0)
+            - _log1mexp_neg(eta_pos, lam)
+        )
+
+        ll_cnt = log_trunc.sum(dim=1).mean()
+        #
 
         penalty = 0.5 * self.clf_alpha * sum(
             (layer.weight ** 2).sum() for layer in self.classifier if isinstance(layer, nn.Linear)
         )
         scale = float(self.N) / float(n_batch)
         elbo = scale * (ll_clf + ll_cnt) - kl - penalty
+      
         return elbo, {
             "elbo_ll": float((ll_clf + ll_cnt).item()),
             "ll_clf": float(ll_clf.item()),

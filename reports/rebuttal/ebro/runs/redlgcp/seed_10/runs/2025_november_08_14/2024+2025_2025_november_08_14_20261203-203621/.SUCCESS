@@ -1,0 +1,6 @@
+{
+  "config": "reports/rebuttal/ebro/final_configs/redlgcp/seed_10/2025_november_08_14.yaml",
+  "config_sha256": "ae0f0dc71a4d5c5583daf0a7c7896c44fd76c85e579b1d4214c27fec7b08e665",
+  "completed_at": "2026-12-03T20:43:27+0000",
+  "prediction_rows": 602
+}

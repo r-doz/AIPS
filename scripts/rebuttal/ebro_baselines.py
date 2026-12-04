@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]

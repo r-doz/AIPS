@@ -380,14 +380,39 @@ def train(model: SparseLGCP, cfg: dict) -> list[float]:
     t0 = time.time()
 
     for step in range(1, cfg["num_steps"] + 1):
+        #
         optim.zero_grad()
-        elbo, info = model.elbo_mc(num_mc=cfg["num_mc"], minibatch_size=n_batch)
-        loss = -elbo
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), cfg["grad_clip"])
+
+        with torch.autograd.set_detect_anomaly(False):
+            elbo, info = model.elbo_mc(
+                num_mc=cfg["num_mc"],
+                minibatch_size=n_batch,
+            )
+
+            loss = -elbo
+
+            if not torch.isfinite(loss):
+                raise RuntimeError(f"Non-finite loss at step {step}")
+
+            loss.backward()
+
+        for name, param in model.named_parameters():
+            if param.grad is not None:
+                if not torch.isfinite(param.grad).all():
+                    raise RuntimeError(
+                        f"Non-finite gradient at step {step}: {name}"
+                    )
+
+        torch.nn.utils.clip_grad_norm_(
+            model.parameters(),
+            cfg["grad_clip"],
+            error_if_nonfinite=True,
+        )
+
         optim.step()
 
         losses.append(loss.item())
+        #
 
         if step % cfg["log_every"] == 0 or step == 1:
             elapsed = time.time() - t0

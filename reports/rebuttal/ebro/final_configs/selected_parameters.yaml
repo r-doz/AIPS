@@ -1,0 +1,41 @@
+dataset: ebro_vGearAndFlag
+dataset_fingerprint: 38664fa9b2157556c80384f6d89931e954ce26102c1b3e8a0ee93a192d37a6d7
+years:
+- 2024
+- 2025
+red_lgcp:
+  lr: 0.01
+  spatial_ls: 0.8
+  temporal_ls: 0.04
+red_lgcp_tau:
+  setting: lr0.01_ls0.8_lt0.04
+  tau_acc: 0.62
+  tau_f1: 0.09
+  val_accuracy: 0.9530730897009967
+  val_f1: 0.12769152600200173
+  dataset_fingerprint: 38664fa9b2157556c80384f6d89931e954ce26102c1b3e8a0ee93a192d37a6d7
+poisson_glm:
+  window_size: 7
+  poisson_alpha: 0.01
+hurdle_glm:
+  window_size: 7
+  alpha_logit: 0.0001
+  alpha_ztp: 0.0001
+neural:
+  GNN:
+    hidden_dim: 32
+    num_layers: 2
+    lr: 0.01
+  GNN-hurdle:
+    hidden_dim: 64
+    num_layers: 2
+    lr: 0.1
+  ConvLSTM:
+    seq_length: 3
+    lr: 0.001
+  ConvLSTM-lag:
+    seq_length: 3
+    lr: 0.01
+  ConvLSTM-lag-hurdle:
+    seq_length: 3
+    lr: 0.001

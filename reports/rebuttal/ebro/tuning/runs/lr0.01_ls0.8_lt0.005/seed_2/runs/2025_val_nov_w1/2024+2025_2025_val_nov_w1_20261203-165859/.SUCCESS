@@ -1,0 +1,6 @@
+{
+  "config": "reports/rebuttal/ebro/tuning/configs/lr0.01_ls0.8_lt0.005/seed_2/2025_val_nov_w1.yaml",
+  "config_sha256": "073c438b13f3a42b2e9214f5aa6601d3bf9608ffe786922d0f6693c6771938dd",
+  "completed_at": "2026-12-03T17:06:26+0000",
+  "prediction_rows": 602
+}

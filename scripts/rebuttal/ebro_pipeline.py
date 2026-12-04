@@ -226,6 +226,9 @@ def smoke(out: Path, workers: int) -> None:
 
     ik_score.BASE = out
     scores = [ik_score.score(("smoke", run)) for run in runs]
+    # Restore the original precision for neural baselines
+    import torch
+    torch.set_default_dtype(torch.float32)
     pd.DataFrame(scores).to_csv(out / "scores/redlgcp_smoke.csv", index=False)
 
     import ebro_baselines
@@ -662,7 +665,13 @@ def verify(stage: str, out: Path) -> None:
             "Final evaluation files are incomplete",
         )
         per = pd.read_csv(per_path)
-        summary = pd.read_csv(summary_path)
+        #
+        summary = pd.read_csv(
+            summary_path,
+            header=[0, 1],
+            index_col=[0, 1],
+        ).index.to_frame(index=False)
+        #
         tests = pd.read_csv(tests_path)
         require(
             not per.duplicated(["model", "seed", "week"]).any(),

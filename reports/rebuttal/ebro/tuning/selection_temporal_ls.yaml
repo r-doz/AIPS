@@ -1,0 +1,8 @@
+stage: temporal_ls
+selected:
+  lr: 0.01
+  spatial_ls: 0.8
+  temporal_ls: 0.04
+selected_key: lr0.01_ls0.8_lt0.04
+missing: {}
+dataset_fingerprint: 38664fa9b2157556c80384f6d89931e954ce26102c1b3e8a0ee93a192d37a6d7

@@ -1,0 +1,24 @@
+config: config/rebuttal/ebro_gnn.yaml
+head: hurdle
+grid:
+  hidden_dim:
+  - 16
+  - 32
+  - 64
+  num_layers:
+  - 1
+  - 2
+  - 3
+  lr:
+  - 0.0001
+  - 0.001
+  - 0.01
+  - 0.1
+seed: 0
+criterion: App. B.2 relative score (mean_ll_obs, rmse_daily)
+selected:
+  hidden_dim: 64
+  num_layers: 2
+  lr: 0.1
+score: 0.9305389585678694
+dataset_fingerprint: 38664fa9b2157556c80384f6d89931e954ce26102c1b3e8a0ee93a192d37a6d7
